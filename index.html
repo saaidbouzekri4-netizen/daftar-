@@ -10,23 +10,96 @@
 *{box-sizing:border-box}
 body{margin:0;font-family:system-ui,sans-serif;background:#f4f4f5;color:#18181b;font-size:17px}
 header{background:#0f766e;color:#fff;padding:14px 16px;font-weight:700;font-size:20px}
-#list{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:10px 10px 90px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:10px}
 .card{background:#fff;border:0;border-radius:12px;padding:8px;text-align:center;font:inherit;color:inherit}
 .card img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px}
-#add{position:fixed;bottom:12px;left:12px;right:12px;width:auto}
+#add{position:fixed;bottom:70px;left:12px;right:12px;width:auto}
 .btn{width:100%;padding:14px;border:0;border-radius:12px;background:#0f766e;color:#fff;font:inherit;font-weight:700}
 .alt{background:#e4e4e7;color:#18181b;margin-top:8px}
 dialog{border:0;border-radius:14px;width:94vw;max-width:420px;padding:16px}
 label{display:block;margin-bottom:10px}
 input{width:100%;padding:12px;font:inherit;border:1px solid #a1a1aa;border-radius:8px;margin-top:4px}
 #empty{padding:30px;text-align:center}
+section{padding-bottom:150px}
+[hidden]{display:none!important}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-top:1px solid #d4d4d8}
+nav button{flex:1;padding:16px 2px;border:0;background:none;font:inherit;font-size:14px;color:#52525b}
+nav button.on{color:#0f766e;font-weight:700;border-top:3px solid #0f766e}
+.box{background:#fff;border-radius:12px;margin:10px;padding:12px}
+.row{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid #e4e4e7}
+.row:last-child{border:0}
+.row button{border:0;border-radius:8px;padding:10px 12px;background:#e4e4e7;font:inherit;color:#18181b;white-space:nowrap}
+.total{font-weight:700;font-size:20px}
+.neg{color:#b91c1c}
+select{width:100%;padding:12px;font:inherit;border:1px solid #a1a1aa;border-radius:8px;margin-top:4px;background:#fff}
+.choice{display:flex;gap:16px;margin-bottom:10px}
+.choice input{width:auto}
+#toast{position:fixed;bottom:66px;left:10px;right:10px;background:#18181b;color:#fff;border-radius:12px;padding:10px 14px;display:flex;justify-content:space-between;align-items:center}
+#toast button{background:none;border:0;color:#5eead4;font:inherit;font-weight:700;padding:8px}
 </style>
 </head>
 <body>
-<header>دفتر المحل — المنتجات</header>
+<header id="title">دفتر المحل — المنتجات</header>
+
+<section id="products">
 <p id="empty">لا توجد منتجات بعد. اضغط «إضافة منتج».</p>
-<div id="list"></div>
+<div id="list" class="grid"></div>
 <button class="btn" id="add">+ إضافة منتج</button>
+</section>
+
+<section id="sell" hidden>
+<div id="sellList" class="grid"></div>
+<div class="box"><b>عمليات اليوم</b><div id="todayOps"></div></div>
+</section>
+
+<section id="expenses" hidden>
+<form class="box" id="expForm">
+<label>نوع المصروف<select id="expType"><option>نقل</option><option>أكياس</option><option>كهرباء</option><option>أكل</option><option>أخرى</option></select></label>
+<label>ملاحظة (اختياري)<input id="expNote"></label>
+<label>المبلغ (دج)<input id="expAmount" inputmode="decimal" required></label>
+<button class="btn">إضافة المصروف</button>
+</form>
+<div class="box"><b>مصاريف اليوم</b><div id="expList"></div></div>
+</section>
+
+<section id="debts" hidden><div class="box"><b>ديون الزبائن</b><div id="debtList"></div></div></section>
+
+<section id="profits" hidden>
+<div class="box"><label>احسب بتاريخ<input type="date" id="day"></label></div>
+<div id="reports"></div>
+<div class="box"><b>النسخ الاحتياطي</b>
+<p id="lastBackup"></p>
+<button class="btn" id="export">تصدير نسخة</button>
+<button class="btn alt" id="importBtn">استيراد نسخة</button>
+<input type="file" id="importFile" accept=".json,application/json" hidden>
+</div>
+</section>
+
+<div id="toast" hidden><span id="toastText"></span><button id="toastUndo">تراجع</button></div>
+<nav>
+<button data-tab="products" class="on">المنتجات</button>
+<button data-tab="sell">البيع</button>
+<button data-tab="expenses">المصاريف</button>
+<button data-tab="debts">الديون</button>
+<button data-tab="profits">الأرباح</button>
+</nav>
+
+<dialog id="sellDlg"><form id="sellForm">
+<p id="sellInfo"></p>
+<label>العدد المباع<input id="sellQty" inputmode="decimal" required></label>
+<p class="total" id="sellTotal"></p>
+<div class="choice"><label><input type="radio" name="pay" value="cash" checked> نقداً</label><label><input type="radio" name="pay" value="debt"> دين</label></div>
+<label id="custLabel" hidden>اسم الزبون<input id="customer" list="names" autocomplete="off"></label><datalist id="names"></datalist>
+<button class="btn" id="sellSave">تسجيل البيع</button>
+<button class="btn alt" type="button" data-close>إلغاء</button>
+</form></dialog>
+
+<dialog id="payDlg"><form id="payForm">
+<p id="payInfo"></p>
+<label>المبلغ المدفوع (دج)<input id="payAmount" inputmode="decimal" required></label>
+<button class="btn">تسجيل التسديد</button>
+<button class="btn alt" type="button" data-close>إلغاء</button>
+</form></dialog>
 
 <dialog id="newDlg"><form id="newForm">
 <label>صورة المنتج<input type="file" id="photo" accept="image/*"></label>
@@ -44,6 +117,9 @@ input{width:100%;padding:12px;font:inherit;border:1px solid #a1a1aa;border-radiu
 <label>سعر شراء القطعة في هذه الدفعة<input id="addCost" inputmode="decimal"></label>
 <label>سعر البيع (دج)<input id="newPrice" inputmode="decimal" required></label>
 <button class="btn">حفظ</button>
+<label style="margin-top:16px">عدد تالف أو مأخوذ للبيت<input id="outQty" inputmode="decimal"></label>
+<button class="btn alt" type="button" data-out="damage">تالف</button>
+<button class="btn alt" type="button" data-out="home">للبيت</button>
 <button class="btn alt" type="button" id="hide">حذف المنتج من القائمة</button>
 <button class="btn alt" type="button" data-close>إلغاء</button>
 </form></dialog>
@@ -82,28 +158,287 @@ function save(product, purchase, done) {
   tx.onabort = () => alert('لم يتم الحفظ. تحقق من مساحة الهاتف.');
 }
 
-function render() {
-  db.transaction('products').objectStore('products').getAll().onsuccess = e => {
-    const items = e.target.result.filter(p => !p.hidden);
-    $('empty').hidden = items.length > 0;
-    $('list').replaceChildren(...items.map(p => {
-      const card = document.createElement('button');
-      card.className = 'card';
-      if (p.image) {
-        const img = document.createElement('img');
-        img.src = p.image; img.alt = p.name;
-        card.append(img);
-      }
-      for (const line of [p.name, money(p.price), 'المتوفر: ' + units(p.qty)]) {
-        const d = document.createElement('div');
-        d.textContent = line;
-        card.append(d);
-      }
-      card.onclick = () => edit(p);
-      return card;
-    }));
-  };
+const STORES = ['products','purchases','sales','adjustments','expenses','payments','closes'];
+
+function el(tag, text, cls) {
+  const e = document.createElement(tag);
+  if (text !== undefined) e.textContent = text;
+  if (cls) e.className = cls;
+  return e;
 }
+
+function readAll(done) {
+  const tx = db.transaction(STORES), data = {};
+  for (const s of STORES) tx.objectStore(s).getAll().onsuccess = e => data[s] = e.target.result;
+  tx.oncomplete = () => done(data);
+}
+
+function productCard(p, action) {
+  const card = el('button', undefined, 'card');
+  if (p.image) {
+    const img = el('img');
+    img.src = p.image; img.alt = p.name;
+    card.append(img);
+  }
+  for (const line of [p.name, money(p.price), 'المتوفر: ' + units(p.qty)]) card.append(el('div', line));
+  card.onclick = () => action(p);
+  return card;
+}
+
+function row(text, label, action) {
+  const r = el('div', undefined, 'row');
+  r.append(el('span', text));
+  if (label) {
+    const b = el('button', label);
+    b.type = 'button'; b.onclick = action;
+    r.append(b);
+  }
+  return r;
+}
+const fill = (id, rows, emptyText) => $(id).replaceChildren(...(rows.length ? rows : [el('p', emptyText)]));
+
+const live = list => list.filter(x => !x.void);
+function balances(d) {
+  const b = new Map();
+  for (const s of live(d.sales)) if (s.pay === 'debt') b.set(s.customer, (b.get(s.customer) || 0) + s.total);
+  for (const p of live(d.payments)) b.set(p.customer, (b.get(p.customer) || 0) - p.amount);
+  return b;
+}
+const sum = (list, key) => list.reduce((t, x) => t + x[key], 0);
+
+function render() {
+  readAll(d => {
+    const items = d.products.filter(p => !p.hidden);
+    $('empty').hidden = items.length > 0;
+    $('list').replaceChildren(...items.map(p => productCard(p, edit)));
+    $('sellList').replaceChildren(...items.map(p => productCard(p, openSale)));
+
+    const today = new Date().toDateString();
+    const isToday = x => new Date(x.date).toDateString() === today;
+    const ops = [
+      ...live(d.sales).map(x => ['sales', x, 'بيع ' + units(x.qty) + ' × ' + x.name + ' = ' + money(x.total) + (x.pay === 'debt' ? ' (دين: ' + x.customer + ')' : '')]),
+      ...live(d.adjustments).map(x => ['adjustments', x, (x.type === 'home' ? 'للبيت: ' : 'تالف: ') + units(x.qty) + ' × ' + x.name]),
+      ...live(d.payments).map(x => ['payments', x, 'تسديد ' + x.customer + ': ' + money(x.amount)])
+    ].filter(o => isToday(o[1])).sort((a, b) => b[1].date - a[1].date);
+    fill('todayOps', ops.map(([store, x, text]) => row(text, 'تراجع', () => undo(store, x.id))), 'لا توجد عمليات اليوم.');
+
+    const exps = live(d.expenses).filter(isToday).reverse();
+    fill('expList', exps.map(x => row(x.kind + (x.note ? ' (' + x.note + ')' : '') + ': ' + money(x.amount), 'تراجع', () => undo('expenses', x.id))), 'لا توجد مصاريف اليوم.');
+
+    const bal = [...balances(d)];
+    fill('debtList', bal.filter(([, v]) => v !== 0).map(([name, v]) => v > 0
+      ? row(name + ': ' + money(v), 'تسديد', () => openPay(name, v))
+      : row(name + ': له عندك ' + money(-v))), 'لا توجد ديون.');
+    $('names').replaceChildren(...bal.map(([name]) => { const o = el('option'); o.value = name; return o; }));
+
+    report(d);
+  });
+}
+
+function report(d) {
+  const [y, m, day] = $('day').value.split('-').map(Number);
+  const periods = [
+    ['اليوم المختار', new Date(y, m - 1, day), new Date(y, m - 1, day + 1)],
+    ['الشهر', new Date(y, m - 1, 1), new Date(y, m, 1)],
+    ['السنة', new Date(y, 0, 1), new Date(y + 1, 0, 1)]
+  ];
+  $('reports').replaceChildren(...periods.map(([title, from, to]) => {
+    const pick = list => live(list).filter(x => x.date >= from && x.date < to);
+    const sales = pick(d.sales), adj = pick(d.adjustments);
+    const revenue = sum(sales, 'total'), cogs = sum(sales, 'cost');
+    const expenses = sum(pick(d.expenses), 'amount');
+    const damage = sum(adj.filter(x => x.type === 'damage'), 'cost');
+    const home = sum(adj.filter(x => x.type === 'home'), 'cost');
+    const net = revenue - cogs - expenses - damage;
+    const box = el('div', undefined, 'box');
+    box.append(el('b', title),
+      row('المبيعات: ' + money(revenue)),
+      row('منها بالدين: ' + money(sum(sales.filter(x => x.pay === 'debt'), 'total'))),
+      row('تكلفة المبيع: ' + money(cogs)),
+      row('المصاريف: ' + money(expenses)),
+      row('التالف: ' + money(damage)),
+      el('p', (net < 0 ? 'صافي الخسارة: ' : 'صافي الربح: ') + money(Math.abs(net)), net < 0 ? 'total neg' : 'total'),
+      el('div', 'للبيت (بسعر التكلفة، خارج الحساب): ' + money(home)));
+    return box;
+  }));
+}
+
+// تكلفة الكمية الخارجة من المخزون حسب المتوسط، ثم خصمها
+function takeOut(p, qty) {
+  const cost = qty === p.qty ? p.stockValue : Math.round(p.stockValue * qty / p.qty);
+  p.qty -= qty; p.stockValue -= cost;
+  return cost;
+}
+
+// خصم المخزون وتسجيل العملية يتمان معاً
+function stockOut(productId, qty, store, record, done) {
+  const tx = db.transaction(['products', store], 'readwrite');
+  let id, available;
+  tx.objectStore('products').get(productId).onsuccess = e => {
+    const p = e.target.result;
+    if (qty > p.qty) { available = p.qty; return; }
+    const cost = takeOut(p, qty);
+    tx.objectStore('products').put(p);
+    tx.objectStore(store).add({...record, productId, name: p.name || 'منتج', qty, cost, date: Date.now()})
+      .onsuccess = ev => id = ev.target.result;
+  };
+  tx.oncomplete = () => {
+    if (available !== undefined) return alert('المتوفر ' + units(available) + ' فقط. إن اشتريت سلعة جديدة فسجّلها من قسم المنتجات.');
+    render(); done(id);
+  };
+  tx.onabort = () => alert('لم يتم الحفظ.');
+}
+
+// التراجع لا يمسح السجل، بل يلغيه ويعيد الكمية وتكلفتها
+function undo(store, id) {
+  if (!confirm('تأكيد التراجع عن هذه العملية؟')) return;
+  const stock = store === 'sales' || store === 'adjustments';
+  const tx = db.transaction(stock ? [store, 'products'] : [store], 'readwrite');
+  tx.objectStore(store).get(id).onsuccess = e => {
+    const x = e.target.result;
+    if (!x || x.void) return;
+    x.void = true;
+    tx.objectStore(store).put(x);
+    if (stock) tx.objectStore('products').get(x.productId).onsuccess = ev => {
+      const p = ev.target.result;
+      p.qty += x.qty; p.stockValue += x.cost;
+      tx.objectStore('products').put(p);
+    };
+  };
+  tx.oncomplete = () => { $('toast').hidden = true; render(); };
+  tx.onabort = () => alert('لم يتم التراجع.');
+}
+
+let toastTimer;
+function toast(text, action) {
+  $('toastText').textContent = text;
+  $('toastUndo').onclick = action;
+  $('toast').hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $('toast').hidden = true, 8000);
+}
+
+function add(store, record, done) {
+  const tx = db.transaction(store, 'readwrite');
+  tx.objectStore(store).add({...record, date: Date.now()});
+  tx.oncomplete = () => { render(); done(); };
+  tx.onabort = () => alert('لم يتم الحفظ.');
+}
+
+function openSale(p) {
+  current = p;
+  $('sellForm').reset();
+  $('custLabel').hidden = true;
+  $('sellTotal').textContent = '';
+  $('sellSave').disabled = false;
+  $('sellInfo').textContent = (p.name || 'منتج') + ' — ' + money(p.price) + ' — المتوفر: ' + units(p.qty);
+  $('sellDlg').showModal();
+}
+$('sellQty').oninput = () => {
+  const q = num($('sellQty').value, 1000);
+  $('sellTotal').textContent = q ? 'المجموع: ' + money(Math.round(current.price * q / 1000)) : '';
+};
+document.querySelectorAll('[name=pay]').forEach(r => r.onchange = () => $('custLabel').hidden = r.value !== 'debt');
+
+$('sellForm').onsubmit = e => {
+  e.preventDefault();
+  const qty = num($('sellQty').value, 1000);
+  const pay = document.querySelector('[name=pay]:checked').value;
+  const customer = pay === 'debt' ? $('customer').value.trim().replace(/\s+/g, ' ') : '';
+  if (!qty) return alert('اكتب العدد المباع');
+  if (pay === 'debt' && !customer) return alert('اكتب اسم الزبون');
+  if (qty > current.qty) return alert('المتوفر ' + units(current.qty) + ' فقط. سجّل الشراء الجديد من قسم المنتجات.');
+  const total = Math.round(current.price * qty / 1000);
+  $('sellSave').disabled = true;
+  stockOut(current.id, qty, 'sales', {pay, customer, price: current.price, total}, id => {
+    $('sellDlg').close();
+    toast('تم البيع: ' + money(total), () => undo('sales', id));
+  });
+};
+
+document.querySelectorAll('[data-out]').forEach(b => b.onclick = () => {
+  const qty = num($('outQty').value, 1000), type = b.dataset.out;
+  if (!qty) return alert('اكتب العدد في خانة التالف أو للبيت');
+  if (!confirm((type === 'home' ? 'للبيت: ' : 'تالف: ') + units(qty) + '؟')) return;
+  stockOut(current.id, qty, 'adjustments', {type}, id => {
+    $('editDlg').close();
+    toast('تم التسجيل', () => undo('adjustments', id));
+  });
+});
+
+$('expForm').onsubmit = e => {
+  e.preventDefault();
+  const amount = num($('expAmount').value, 100);
+  if (!amount) return alert('اكتب المبلغ');
+  $('expAmount').value = '';
+  add('expenses', {kind: $('expType').value, note: $('expNote').value.trim(), amount}, () => $('expNote').value = '');
+};
+
+let debtor;
+function openPay(name, balance) {
+  debtor = {name, balance};
+  $('payForm').reset();
+  $('payInfo').textContent = name + ' — عليه ' + money(balance);
+  $('payDlg').showModal();
+}
+$('payForm').onsubmit = e => {
+  e.preventDefault();
+  const amount = num($('payAmount').value, 100);
+  if (!amount || amount > debtor.balance) return alert('اكتب مبلغاً لا يتجاوز ' + money(debtor.balance));
+  $('payDlg').close();
+  add('payments', {customer: debtor.name, amount}, () => {});
+};
+
+const pad = n => String(n).padStart(2, '0');
+const isoDay = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+$('day').value = isoDay(new Date());
+$('day').onchange = () => { if (!$('day').value) $('day').value = isoDay(new Date()); render(); };
+
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('section').forEach(x => x.hidden = x.id !== b.dataset.tab);
+  $('title').textContent = 'دفتر المحل — ' + b.textContent;
+  $('toast').hidden = true;
+  if (b.dataset.tab === 'profits') $('day').value = isoDay(new Date());
+  render(); scrollTo(0, 0);
+});
+
+function showBackup() {
+  let last;
+  try { last = localStorage.getItem('lastBackup'); } catch {}
+  $('lastBackup').textContent = 'آخر تصدير: ' + (last || 'لم يتم بعد');
+}
+showBackup();
+
+$('export').onclick = () => readAll(data => {
+  const a = el('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify({app: 'daftar', version: 1, data})], {type: 'application/json'}));
+  a.download = 'daftar-' + isoDay(new Date()) + '.json';
+  document.body.append(a); a.click(); a.remove();
+  try { localStorage.setItem('lastBackup', isoDay(new Date())); } catch {}
+  showBackup();
+});
+
+$('importBtn').onclick = () => $('importFile').click();
+$('importFile').onchange = async () => {
+  const file = $('importFile').files[0];
+  $('importFile').value = '';
+  if (!file) return;
+  try {
+    const b = JSON.parse(await file.text());
+    if (b.app !== 'daftar' || !STORES.every(s => Array.isArray(b.data[s]))) throw 0;
+    if (!confirm('سيتم استبدال كل البيانات الحالية ببيانات النسخة. متأكد؟')) return;
+    const tx = db.transaction(STORES, 'readwrite');
+    tx.oncomplete = () => { render(); alert('تم الاستيراد'); };
+    tx.onabort = () => alert('فشل الاستيراد. بياناتك الحالية لم تتغير.');
+    try {
+      for (const s of STORES) {
+        tx.objectStore(s).clear();
+        for (const x of b.data[s]) tx.objectStore(s).put(x);
+      }
+    } catch { tx.abort(); }
+  } catch { alert('هذا ليس ملف نسخة صالحاً'); }
+};
 
 function shrink(file) {
   return new Promise((ok, fail) => {
