@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0f766e">
+<title>دفتر المحل</title>
+<link rel="manifest" href="manifest.json">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,sans-serif;background:#f4f4f5;color:#18181b;font-size:17px}
+header{background:#0f766e;color:#fff;padding:14px 16px;font-weight:700;font-size:20px}
+#list{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:10px 10px 90px}
+.card{background:#fff;border:0;border-radius:12px;padding:8px;text-align:center;font:inherit;color:inherit}
+.card img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px}
+#add{position:fixed;bottom:12px;left:12px;right:12px;width:auto}
+.btn{width:100%;padding:14px;border:0;border-radius:12px;background:#0f766e;color:#fff;font:inherit;font-weight:700}
+.alt{background:#e4e4e7;color:#18181b;margin-top:8px}
+dialog{border:0;border-radius:14px;width:94vw;max-width:420px;padding:16px}
+label{display:block;margin-bottom:10px}
+input{width:100%;padding:12px;font:inherit;border:1px solid #a1a1aa;border-radius:8px;margin-top:4px}
+#empty{padding:30px;text-align:center}
+</style>
+</head>
+<body>
+<header>دفتر المحل — المنتجات</header>
+<p id="empty">لا توجد منتجات بعد. اضغط «إضافة منتج».</p>
+<div id="list"></div>
+<button class="btn" id="add">+ إضافة منتج</button>
+
+<dialog id="newDlg"><form id="newForm">
+<label>صورة المنتج<input type="file" id="photo" accept="image/*"></label>
+<label>الاسم (اختياري)<input id="name"></label>
+<label>سعر شراء القطعة (دج)<input id="cost" inputmode="decimal" required></label>
+<label>سعر البيع (دج)<input id="price" inputmode="decimal" required></label>
+<label>الكمية المتوفرة<input id="qty" inputmode="decimal" required></label>
+<button class="btn" id="save">حفظ</button>
+<button class="btn alt" type="button" data-close>إلغاء</button>
+</form></dialog>
+
+<dialog id="editDlg"><form id="editForm">
+<p id="info"></p>
+<label>كمية جديدة اشتريتها<input id="addQty" inputmode="decimal"></label>
+<label>سعر شراء القطعة في هذه الدفعة<input id="addCost" inputmode="decimal"></label>
+<label>سعر البيع (دج)<input id="newPrice" inputmode="decimal" required></label>
+<button class="btn">حفظ</button>
+<button class="btn alt" type="button" id="hide">حذف المنتج من القائمة</button>
+<button class="btn alt" type="button" data-close>إلغاء</button>
+</form></dialog>
+
+<script>
+// المبالغ تُحفظ بالسنتيم والكميات بالألف، كأعداد صحيحة لتجنب أخطاء الكسور
+const $ = id => document.getElementById(id);
+let db, current;
+
+function num(text, scale) {
+  const t = text.trim()
+    .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
+    .replace(/[,٫]/g, '.');
+  if (!/^\d+(\.\d+)?$/.test(t)) return null;
+  return Math.round(Number(t) * scale);
+}
+const money = c => (c / 100).toLocaleString('fr-DZ', {maximumFractionDigits: 2}) + ' دج';
+const units = q => String(q / 1000);
+
+const open = indexedDB.open('daftar', 1);
+open.onupgradeneeded = () => {
+  for (const s of ['products','purchases','sales','adjustments','expenses','payments','closes'])
+    open.result.createObjectStore(s, {keyPath: 'id', autoIncrement: true});
+};
+open.onsuccess = () => { db = open.result; render(); };
+open.onerror = () => alert('تعذر فتح قاعدة البيانات');
+
+// المنتج وعملية الشراء يُحفظان معاً أو لا يُحفظ شيء
+function save(product, purchase, done) {
+  const tx = db.transaction(['products','purchases'], 'readwrite');
+  const req = tx.objectStore('products').put(product);
+  req.onsuccess = () => {
+    if (purchase) tx.objectStore('purchases').add({...purchase, productId: req.result, date: Date.now()});
+  };
+  tx.oncomplete = done;
+  tx.onabort = () => alert('لم يتم الحفظ. تحقق من مساحة الهاتف.');
+}
+
+function render() {
+  db.transaction('products').objectStore('products').getAll().onsuccess = e => {
+    const items = e.target.result.filter(p => !p.hidden);
+    $('empty').hidden = items.length > 0;
+    $('list').replaceChildren(...items.map(p => {
+      const card = document.createElement('button');
+      card.className = 'card';
+      if (p.image) {
+        const img = document.createElement('img');
+        img.src = p.image; img.alt = p.name;
+        card.append(img);
+      }
+      for (const line of [p.name, money(p.price), 'المتوفر: ' + units(p.qty)]) {
+        const d = document.createElement('div');
+        d.textContent = line;
+        card.append(d);
+      }
+      card.onclick = () => edit(p);
+      return card;
+    }));
+  };
+}
+
+function shrink(file) {
+  return new Promise((ok, fail) => {
+    if (!file) return ok('');
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 400 / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = img.width * k; c.height = img.height * k;
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(img.src);
+      ok(c.toDataURL('image/jpeg', 0.7));
+    };
+    img.onerror = fail;
+    img.src = URL.createObjectURL(file);
+  });
+}
+
+$('add').onclick = () => { $('newForm').reset(); $('newDlg').showModal(); };
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
+
+$('newForm').onsubmit = async e => {
+  e.preventDefault();
+  const cost = num($('cost').value, 100), price = num($('price').value, 100), qty = num($('qty').value, 1000);
+  if (cost === null || price === null || qty === null) return alert('اكتب أرقاماً صحيحة');
+  const file = $('photo').files[0], name = $('name').value.trim();
+  if (!file && !name) return alert('أضف صورة أو اسماً');
+  if (price < cost && !confirm('سعر البيع أقل من سعر الشراء. متأكد؟')) return;
+  $('save').disabled = true;
+  try {
+    const image = await shrink(file);
+    save({name, image, price, qty, lastCost: cost, stockValue: Math.round(cost * qty / 1000)},
+      {qty, cost}, () => { $('newDlg').close(); render(); });
+  } catch { alert('تعذرت قراءة الصورة'); }
+  $('save').disabled = false;
+};
+
+function edit(p) {
+  current = p;
+  $('editForm').reset();
+  const avg = p.qty > 0 ? p.stockValue * 1000 / p.qty : p.lastCost;
+  $('info').textContent = (p.name || 'منتج') + ' — المتوفر: ' + units(p.qty) + ' — متوسط التكلفة: ' + money(avg);
+  $('newPrice').value = p.price / 100;
+  $('editDlg').showModal();
+}
+
+$('editForm').onsubmit = e => {
+  e.preventDefault();
+  const price = num($('newPrice').value, 100);
+  const a = $('addQty').value.trim(), c = $('addCost').value.trim();
+  const p = {...current, price};
+  let purchase = null;
+  if (price === null) return alert('سعر البيع غير صحيح');
+  if (a || c) {
+    const qty = num(a, 1000), cost = num(c, 100);
+    if (!qty || cost === null) return alert('اكتب الكمية وسعر الشراء معاً');
+    p.qty += qty; p.lastCost = cost;
+    p.stockValue += Math.round(cost * qty / 1000);
+    purchase = {qty, cost};
+  }
+  save(p, purchase, () => { $('editDlg').close(); render(); });
+};
+
+$('hide').onclick = () => {
+  if (confirm('حذف هذا المنتج من القائمة؟'))
+    save({...current, hidden: true}, null, () => { $('editDlg').close(); render(); });
+};
+
+navigator.storage?.persist?.();
+navigator.serviceWorker?.register('sw.js');
+</script>
+</body>
+</html>
